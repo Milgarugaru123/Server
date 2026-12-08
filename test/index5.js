@@ -19,8 +19,7 @@ http
         res.end(`home -> /menus or /staffs`);
       } else if (pathname == `/menus`) {
         const name = params.get(`name`);
-        const hasShot = params.get(`hasShot`);
-        if (name === null && hasShot === null) {
+        if (name === null) {
           res.setHeader(`content-type`, `application/json; charset=utf-8`);
           const [menus] = await db.query(
             `select name, price, shots from menus`,
@@ -28,13 +27,16 @@ http
           res.end(JSON.stringify(menus));
         } else {
           res.setHeader(`content-type`, `text/plain; charset=utf-8`);
+          const hasShot = params.get(`hasShot`);
           const [rows] = await db.query(
             `select price, shots from menus where name=?`,
             name,
           );
-          res.end(
-            `coffee price: ${rows[0].price + (hasShot == `true` ? rows[0].shots * 500 : hasShot == `false` ? 0 : NaN)}원`,
-          );
+          if (!rows.length) res.end(`${name}은 없는 메뉴입니다.`);
+          else
+            res.end(
+              `coffee price: ${rows[0].price + (hasShot == `true` ? rows[0].shots * 500 : 0)}원${hasShot == `false` || hasShot == `true` ? `` : ` (hasShot 기본값은 "false")`}`,
+            );
         }
       } else if (pathname == `/staffs`) {
         const gender = params.get(`gender`);
