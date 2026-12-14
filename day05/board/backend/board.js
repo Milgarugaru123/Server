@@ -1,6 +1,7 @@
 import express from "express";
-import joi from "joi";
+// import joi from "joi";
 import mysql from "mysql2/promise";
+import cors from "cors";
 
 const db = mysql.createPool({
   host: `localhost`,
@@ -11,6 +12,7 @@ const db = mysql.createPool({
 });
 
 const app = express();
+app.use(cors({ origin: `http://localhost:3000` }));
 app.use(express.json());
 
 app.get(`/`, async (req, res) => {
@@ -19,16 +21,17 @@ app.get(`/`, async (req, res) => {
   res.send(JSON.stringify(boards));
 });
 
-app.post(`/`, async (req, res) => {
-  const { title, plot, name } = req.body;
-  if (title && plot && name) {
+app.post(`/addBoard`, async (req, res) => {
+  res.set(`content-type`, `text/plain; charset=utf-8`);
+  const { name, title, plot } = req.body;
+  if (name && title && plot) {
     await db.query(`insert into board (title, plot, writer) values (?, ?, ?)`, [
       title,
       plot,
       name,
     ]);
-    res.send(`방명록 추가됨`);
-  } else res.status(400).send(`에러다요.`);
+    res.send({ success: true, message: `방명록 생성됨` });
+  } else res.status(400).send({ success: false, message: `에러다요.` });
 });
 
 app.listen(3001, () => {

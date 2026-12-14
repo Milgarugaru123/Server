@@ -3,9 +3,37 @@
 import Btn from "@/src/Btn";
 import { useRouter } from "next/navigation";
 import AddBoard from "./AddBoard";
+import { useState } from "react";
+
+type TVal = {
+  name: string;
+  title: string;
+  plot: string;
+};
 
 const addPlot = () => {
   const router = useRouter();
+  const [values, setValues] = useState<TVal>({
+    name: ``,
+    title: ``,
+    plot: ``,
+  });
+
+  const send = async () => {
+    const data = await fetch(`http://localhost:3001/addBoard`, {
+      method: `POST`,
+      headers: { "content-type": `application/json` },
+      body: JSON.stringify(values),
+    }).then((res) => res.json());
+    console.log(data);
+    if (!data.success) alert(`서버 연결 실패`);
+    else {
+      alert(`방명록 생성 완료!`);
+      router.push(`/`);
+      router.refresh();
+    }
+  };
+
   return (
     <>
       <section
@@ -20,16 +48,32 @@ const addPlot = () => {
           <Btn
             desc={`방명록 업로드`}
             func={() => {
-              router.push(`/`);
+              send();
             }}
           />
         </div>
       </section>
       <hr className={`border-2`} />
       <section
-        className={`w-full max-w-5xl h-fit px-15 mt-20 mx-auto flex flex-col gap-y-5`}
+        className={`w-full max-w-5xl h-fit px-15 mt-10 mx-auto flex flex-col gap-y-5`}
       >
-        <AddBoard />
+        <AddBoard
+          func={(valId: number, val: string) => {
+            setValues((prev) => {
+              switch (valId) {
+                case 0:
+                  return { ...prev, name: val };
+
+                case 1:
+                  return { ...prev, title: val };
+
+                case 2:
+                  return { ...prev, plot: val };
+              }
+              return prev;
+            });
+          }}
+        />
       </section>
     </>
   );
