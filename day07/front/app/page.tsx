@@ -28,7 +28,7 @@ const Home = () => {
       }
     };
     fetchMenus();
-  }, [isLogin]);
+  }, [isLogin, menus.length]);
 
   return (
     <>
@@ -80,13 +80,9 @@ const Home = () => {
               <button
                 className={`p-3 border rounded-lg`}
                 onClick={async (e) => {
-                  const data = await fetch(`http://localhost:3001/me`, {
-                    method: `GET`,
-                    headers: {
-                      "content-type": `application/json; charset=utf-8`,
-                      cookie: JSON.stringify({ userId: 1 }),
-                    },
-                  }).then((res) => res.json());
+                  const data = await fetch(`http://localhost:3001/me`).then(
+                    (res) => res.json(),
+                  );
                   console.log(data);
                 }}
               >

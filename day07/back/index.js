@@ -75,21 +75,21 @@ app.post(`/login`, async (req, res) => {
       data: {},
       meta: { message: `입력값 부족`, success: false },
     });
-  const [lockerId] = await db.query(`select count(*) from locker`);
-  console.log(lockerId[0]);
+  const [lockerId] = await db.query(`select count(*) as cnt from locker`);
+  console.log(lockerId[0].cnt);
   const [authChk] = await db.query(
     `select * from users where userId = ? and password = ?`,
     [id, pass],
   );
   if (authChk.length !== 0) {
-    res.cookie(`lockerId`, lockerId.length === 0 ? 1 : lockerId[0] + 1, {
+    res.cookie(`lockerId`, lockerId[0].cnt + 1, {
       maxAge: 1000 * 30,
       httpOnly: true,
       sameSite: `lax`,
     });
     await db.query(
       `insert into locker (id, userId, expiresAt) values (?, ?, ?)`,
-      [id, new Date(Date.now() + 1000 * 60)],
+      [lockerId[0].cnt + 1, id, new Date(Date.now() + 1000 * 60)],
     );
     res.json({
       data: { id },
@@ -98,7 +98,7 @@ app.post(`/login`, async (req, res) => {
   } else
     res.json({
       data: {},
-      meta: { message: `인증 실패`, success: true },
+      meta: { message: `인증 실패`, success: false },
     });
 });
 
