@@ -1,15 +1,50 @@
 import { db } from "./database.js";
 import express from "express";
-import joi from "joi";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 
 const app = express();
 app.use(express.json());
 app.use(cookieParser());
-app.use(cors({ origin: `http://localhost:3000` }));
+app.use(cors({ origin: `http://localhost:3000`, credentials: true }));
 
-app.get(`/donchicken`, async (req, res) => {
+const isLogin = async (req, res, next) => {
+  console.log(req.headers.cookie);
+  const { cookie } = req.headers;
+  if (!cookie)
+    return res.json({
+      data: `쿠키 없음`,
+      meta: { message: `쿠키 없음`, success: false },
+    });
+  if (!cookie.startWith(`lockerId`))
+    return res.json({
+      data: `데이터 형식에 어긋남`,
+      meta: { message: `데이터 형식에 어긋남`, success: false },
+    });
+  const [_, lockerId] = cookie.split(`=`);
+  const [lockerChk1] = await db.query(`select * from locker where id = ?`, [
+    lockerId,
+  ]);
+  if (lockerChk1.length === 0)
+    return res.json({
+      data: `회원이 아님`,
+      meta: { message: `회원이 아님`, success: false },
+    });
+  const [lockerChk2] = await db.query(
+    `select * from locker where userId = ? and expiresAt > NOW()`,
+    [lockerId],
+  );
+  if (lockerChk2.length === 0)
+    return res.json({
+      data: `유효기간 만료`,
+      meta: { message: `유효기간 만료`, success: false },
+    });
+
+  res.json(`쿠키 굽기`);
+  return res.json({ data: `인증`, meta: { message: `인증`, success: true } });
+};
+
+app.get(`/donchicken`, isLogin, async (req, res) => {
   const [menus] = await db.query(`select * from donchicken`);
   res.json({ data: menus, meta: { message: `돈치킨 메뉴`, success: true } });
 });
@@ -35,23 +70,29 @@ app.post(`/users`, async (req, res) => {
 
 app.post(`/login`, async (req, res) => {
   const { id, pass } = req.body;
-  if (!id && !pass)
-    res.json({
+  if (!id || !pass)
+    return res.json({
       data: {},
-      meta: { message: `인증 실패`, success: true },
+      meta: { message: `입력값 부족`, success: false },
     });
+  const [lockerId] = await db.query(`select count(*) from locker`);
+  console.log(lockerId[0]);
   const [authChk] = await db.query(
     `select * from users where userId = ? and password = ?`,
     [id, pass],
   );
   if (authChk.length !== 0) {
-    res.cookie(`sisa`, `it`, {
-      maxAge: 1000 * 60,
+    res.cookie(`lockerId`, lockerId.length === 0 ? 1 : lockerId[0] + 1, {
+      maxAge: 1000 * 30,
       httpOnly: true,
-      sameSite: `none`,
+      sameSite: `lax`,
     });
+    await db.query(
+      `insert into locker (id, userId, expiresAt) values (?, ?, ?)`,
+      [id, new Date(Date.now() + 1000 * 60)],
+    );
     res.json({
-      data: { id, pass },
+      data: { id },
       meta: { message: `인증 완료`, success: true },
     });
   } else
@@ -62,12 +103,51 @@ app.post(`/login`, async (req, res) => {
 });
 
 app.get(`/me`, async (req, res) => {
-  const sisa = req.cookies.sisa;
-  console.log({ sisa });
-  res.json({
-    data: `로그인 성공`,
-    meta: { message: `로그인 성공`, success: true },
-  });
+  console.log(req.headers.cookie);
+  const { cookie } = req.headers;
+  if (!cookie)
+    return res.json({
+      data: `쿠키 없음`,
+      meta: { message: `쿠키 없음`, success: false },
+    });
+  if (!cookie.startWith(`lockerId`))
+    return res.json({
+      data: `데이터 형식에 어긋남`,
+      meta: { message: `데이터 형식에 어긋남`, success: false },
+    });
+  const [_, lockerId] = cookie.split(`=`);
+  const [lockerChk1] = await db.query(`select * from locker where id = ?`, [
+    lockerId,
+  ]);
+  if (lockerChk1.length === 0)
+    return res.json({
+      data: `회원이 아님`,
+      meta: { message: `회원이 아님`, success: false },
+    });
+  const [lockerChk2] = await db.query(
+    `select * from locker where userId = ? and expiresAt > NOW()`,
+    [lockerId],
+  );
+  if (lockerChk2.length === 0)
+    return res.json({
+      data: `유효기간 만료`,
+      meta: { message: `유효기간 만료`, success: false },
+    });
+
+  res.json(`쿠키 굽기`);
+  return res.json({ data: `인증`, meta: { message: `인증`, success: true } });
+  // const sisa = req.cookies.sisa;
+  // console.log({ sisa });
+  // if (sisa == `it`)
+  //   res.json({
+  //     data: `로그인 성공`,
+  //     meta: { message: `로그인 성공`, success: true },
+  //   });
+  // else
+  //   res.json({
+  //     data: `로그인 실패`,
+  //     meta: { message: `로그인 실패`, success: false },
+  //   });
 });
 
 app.listen(3001, (req, res) => {
